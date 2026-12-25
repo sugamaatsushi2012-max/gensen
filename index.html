@@ -11,7 +11,7 @@
 <link data-app-only rel="manifest" href="./manifest.webmanifest">
 <link data-app-only rel="icon" type="image/png" href="./icon-192.png">
 <link data-app-only rel="apple-touch-icon" href="./apple-touch-icon.png">
-<title id="pageTitle">給与支払報告書（個人明細書）・源泉徴収票　作成システム（令和8年分）</title>
+<title id="pageTitle">給与支払報告書（個人別明細書）・源泉徴収票　作成システム（令和8年分）</title>
 <style>
   :root {
     --b-thick: 1.5px solid #000;
@@ -386,7 +386,7 @@
     font-weight: normal;
   }
   /* 入力表示する欄の文字サイズを全体的に大きく視認性向上 */
-  .val-text {
+  table.tax-table td.val-text, .val-text {
     font-family: "MS Mincho", "Hiragino Mincho ProN", serif;
     font-size: 9.2pt;
     font-weight: normal;
@@ -399,7 +399,7 @@
     padding-top: 1.8mm !important;
     line-height: 1 !important;
   }
-  .val-center {
+  table.tax-table td.val-center, .val-center {
     text-align: center;
     font-size: 8.5pt;
   }
@@ -418,7 +418,7 @@
 
   /* 斜線セル（印刷時も確実に描画されるSVG背景） */
   .slash-cell {
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100%' height='100%' preserveAspectRatio='none'><line x1='0' y1='100%' x2='100%' y2='0' stroke='black' stroke-width='0.7'/></svg>");
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='100%25' height='100%25' preserveAspectRatio='none'><line x1='0' y1='100%25' x2='100%25' y2='0' stroke='black' stroke-width='0.7'/></svg>");
     background-size: 100% 100%;
     background-repeat: no-repeat;
   }
@@ -464,6 +464,33 @@
     border-radius: 50%;
     padding: 0 0.8mm;
     line-height: 1.1;
+  }
+  /* 枠に収まるよう文字サイズを自動縮小する欄 */
+  table.tax-table td.fit-cell { position: relative; }
+  .fit-box {
+    position: absolute;
+    left: 0.8mm; right: 0.4mm; top: 0.2mm; bottom: 0.2mm;
+    overflow: hidden;
+    line-height: 1.15;
+    font-family: "MS Mincho", "Hiragino Mincho ProN", serif;
+  }
+  .fit-box.fit-line { display: flex; align-items: center; white-space: nowrap; }
+  .fit-box.fit-wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .unit-r { position: absolute; top: 0.45mm; right: 0.5mm; font-size: 4.2pt; line-height: 1; }
+  .unit-l { position: absolute; top: 0.45mm; left: 0.5mm; font-size: 4.2pt; line-height: 1; }
+  table.tax-table td.val-sub {
+    position: relative;
+    text-align: right;
+    font-family: "MS Mincho", "Hiragino Mincho ProN", serif;
+    font-size: 7.8pt;
+    line-height: 1;
+    padding: 1mm 2.2mm 0 0;
+  }
+  .field-warn { font-size: 11px; color: #b91c1c; line-height: 1.4; }
+  .overflow-warn {
+    font-family: "Meiryo", sans-serif;
+    font-size: 13px; font-weight: bold; color: #b91c1c;
+    max-width: 286mm; margin: 0 auto 6px auto;
   }
   .footer-note {
     font-size: 5.2pt;
@@ -525,7 +552,7 @@
 <body>
 
 <div class="header-bar no-print">
-  <h1 id="headerTitle">給与支払報告書（個人明細書）・源泉徴収票　作成システム</h1>
+  <h1 id="headerTitle">給与支払報告書（個人別明細書）・源泉徴収票　作成システム</h1>
   <div style="display:flex; flex-wrap:wrap; gap:8px;">
     <button type="button" class="btn btn-outline" onclick="exportCSV()">データ保存(CSV)</button>
     <button type="button" class="btn btn-outline" onclick="document.getElementById('importFile').click()">データ読込(CSV)</button>
@@ -556,7 +583,7 @@
       <button type="button" class="btn btn-primary" id="installBtn" style="display:none; width:100%; margin-top:8px;" onclick="installApp()">アプリとしてインストール</button>
     </div>
     <p style="font-size:11px; color:#64748b; margin-top:10px; line-height:1.5;">
-      <span id="fileNote">※入力データはこのHTMLファイル内に保持されます（別ファイルへ干渉しません）。<br></span>
+      <span id="fileNote">※入力データは画面を閉じると消えます。閉じる前に「データ保存(CSV)」または下の「HTMLファイルとして名前を付けて保存」で保存してください。<br></span>
       ※印刷時は用紙サイズ【A4】、向き【横】、倍率【既定または100%】に設定してください。
     </p>
     <button type="button" class="btn btn-outline" style="width:100%; margin-top:10px;" onclick="saveHTMLHelper()">HTMLファイルとして名前を付けて保存</button>
@@ -598,7 +625,8 @@
         </div>
         <div class="form-group">
           <label>個人番号（マイナンバー）※左側のみ出力</label>
-          <input type="text" id="myNumber" maxlength="12" oninput="updateCurrent()">
+          <input type="text" id="myNumber" maxlength="20" oninput="updateCurrent()">
+          <span class="field-warn" id="myNumberWarn"></span>
         </div>
         <div class="form-group">
           <label>役職名</label>
@@ -657,7 +685,7 @@
           <input type="number" id="payAmount" oninput="updateCurrent()">
         </div>
         <div class="form-group">
-          <label>給与所得控除後の金額（円）</label>
+          <label>給与所得控除後の金額（調整控除後）（円）</label>
           <div style="display:flex; gap:4px;">
             <input type="number" id="afterDeduction" style="flex:1;" oninput="updateCurrent()">
             <button type="button" class="btn btn-secondary" style="padding:4px 6px; font-size:11px; white-space:nowrap;" onclick="calcSalaryDeduction()">自動計算</button>
@@ -688,6 +716,20 @@
         <div class="form-group">
           <label>住宅借入金等特別控除の額（円）</label>
           <input type="number" id="housingDed" oninput="updateCurrent()">
+        </div>
+      </div>
+      <div class="grid-3" style="margin-top:8px;">
+        <div class="form-group">
+          <label>特定親族特別控除の額（円）</label>
+          <input type="number" id="specRelDed" oninput="updateCurrent()">
+        </div>
+        <div class="form-group">
+          <label>基礎控除の額（円）※適用がない場合は 0</label>
+          <input type="number" id="basicDed" oninput="updateCurrent()">
+        </div>
+        <div class="form-group">
+          <label>所得金額調整控除額（円）※先に入力すると自動計算に反映</label>
+          <input type="number" id="incomeAdjDed" oninput="updateCurrent()">
         </div>
       </div>
       <div class="grid-2" style="margin-top:8px;">
@@ -744,30 +786,39 @@
         </div>
         <div class="form-group">
           <label>配偶者 個人番号（※左側のみ）</label>
-          <input type="text" id="spouseMyNum" maxlength="12" oninput="updateCurrent()">
+          <input type="text" id="spouseMyNum" maxlength="20" oninput="updateCurrent()">
+          <span class="field-warn" id="spouseMyNumWarn"></span>
         </div>
       </div>
 
       <div class="grid-4" style="margin-top:8px;">
         <div class="form-group">
-          <label>扶養親族（特定・人数 / 内書）</label>
+          <label>扶養親族等（特定：人 / 従人）</label>
           <div style="display:flex; gap:4px;">
-            <input type="number" id="depSpec" placeholder="人数" style="width:50%" oninput="updateCurrent()">
-            <input type="number" id="depSpecIn" placeholder="内" style="width:50%" oninput="updateCurrent()">
+            <input type="number" id="depSpec" placeholder="人" style="width:50%; min-width:0;" oninput="updateCurrent()">
+            <input type="number" id="depSpecSub" placeholder="従人" style="width:50%; min-width:0;" oninput="updateCurrent()">
           </div>
         </div>
         <div class="form-group">
-          <label>扶養親族（老人・人数 / 内書）</label>
+          <label>扶養親族等（老人：内 / 人 / 従人）※内＝同居老親等</label>
           <div style="display:flex; gap:4px;">
-            <input type="number" id="depOld" placeholder="人数" style="width:50%" oninput="updateCurrent()">
-            <input type="number" id="depOldIn" placeholder="内" style="width:50%" oninput="updateCurrent()">
+            <input type="number" id="depOldIn" placeholder="内" style="width:33%; min-width:0;" oninput="updateCurrent()">
+            <input type="number" id="depOld" placeholder="人" style="width:33%; min-width:0;" oninput="updateCurrent()">
+            <input type="number" id="depOldSub" placeholder="従人" style="width:33%; min-width:0;" oninput="updateCurrent()">
           </div>
         </div>
         <div class="form-group">
-          <label>扶養親族（その他・人数 / 内書）</label>
+          <label>扶養親族等（その他：人 / 従人）</label>
           <div style="display:flex; gap:4px;">
-            <input type="number" id="depOther" placeholder="人数" style="width:50%" oninput="updateCurrent()">
-            <input type="number" id="depOtherIn" placeholder="内" style="width:50%" oninput="updateCurrent()">
+            <input type="number" id="depOther" placeholder="人" style="width:50%; min-width:0;" oninput="updateCurrent()">
+            <input type="number" id="depOtherSub" placeholder="従人" style="width:50%; min-width:0;" oninput="updateCurrent()">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>扶養親族等（特親＝特定親族：人 / 従人）</label>
+          <div style="display:flex; gap:4px;">
+            <input type="number" id="depRel" placeholder="人" style="width:50%; min-width:0;" oninput="updateCurrent()">
+            <input type="number" id="depRelSub" placeholder="従人" style="width:50%; min-width:0;" oninput="updateCurrent()">
           </div>
         </div>
         <div class="form-group">
@@ -881,8 +932,9 @@
       <h3>4. 支払者情報（共通設定）</h3>
       <div class="grid-4">
         <div class="form-group">
-          <label>個人番号又は法人番号（13桁）</label>
-          <input type="text" id="payerCorpNo" maxlength="13" oninput="updatePayer()">
+          <label>個人番号（12桁）又は法人番号（13桁）※左側のみ出力</label>
+          <input type="text" id="payerCorpNo" maxlength="20" oninput="updatePayer()">
+          <span class="field-warn" id="payerCorpNoWarn"></span>
         </div>
         <div class="form-group">
           <label>氏名又は名称</label>
@@ -916,7 +968,7 @@
   </div>
 </div>
 
-<script id="embeddedStateData" type="application/json">{"report":{"era":"令和","year":"8","circleNum":"9"},"payer":{"corpNo":"","address":"","name":"","phone":""},"currentIndex":0,"employees":[{"checked":true,"recipientNo":"","myNumber":"","jobTitle":"","payType":"","kana":"","name":"","address":"","birthEra":"","birthYear":"","birthMonth":"","birthDay":"","payAmount":"","afterDeduction":"","totalDeduction":"","taxAmount":"","socialIns":"","socialInsInner":"","lifeInsDed":"","quakeInsDed":"","housingDed":"","remarks":"","spouseStatus":"","spouseElderly":"","spouseDedAmount":"","spouseIncome":"","spouseKana":"","spouseName":"","spouseType":"","spouseMyNum":"","depSpec":"","depSpecIn":"","depOld":"","depOldIn":"","depOther":"","depOtherIn":"","depUnder16":"","chkMinor":false,"chkForeign":false,"chkDeath":false,"chkDisaster":false,"chkOtsu":false,"chkHandicapSpec":false,"chkHandicapOther":false,"chkWidow":false,"chkSingleParent":false,"chkStudent":false,"midStatus":"","midYear":"","midMonth":"","midDay":""}]}</script>
+<script id="embeddedStateData" type="application/json">{"report":{"era":"令和","year":"8","circleNum":"9"},"payer":{"corpNo":"","address":"","name":"","phone":""},"currentIndex":0,"employees":[{"checked":true,"recipientNo":"","myNumber":"","jobTitle":"","payType":"","kana":"","name":"","address":"","birthEra":"","birthYear":"","birthMonth":"","birthDay":"","payAmount":"","afterDeduction":"","totalDeduction":"","taxAmount":"","socialIns":"","socialInsInner":"","lifeInsDed":"","quakeInsDed":"","housingDed":"","remarks":"","spouseStatus":"","spouseElderly":"","spouseDedAmount":"","spouseIncome":"","spouseKana":"","spouseName":"","spouseType":"","spouseMyNum":"","specRelDed":"","basicDed":"","incomeAdjDed":"","depSpec":"","depSpecSub":"","depOld":"","depOldIn":"","depOldSub":"","depOther":"","depOtherSub":"","depRel":"","depRelSub":"","depUnder16":"","chkMinor":false,"chkForeign":false,"chkDeath":false,"chkDisaster":false,"chkOtsu":false,"chkHandicapSpec":false,"chkHandicapOther":false,"chkWidow":false,"chkSingleParent":false,"chkStudent":false,"midStatus":"","midYear":"","midMonth":"","midDay":""}]}</script>
 
 <script>
   let appState = {
@@ -1003,12 +1055,18 @@
       spouseName: '',
       spouseType: '',
       spouseMyNum: '',
+      specRelDed: '',
+      basicDed: '',
+      incomeAdjDed: '',
       depSpec: '',
-      depSpecIn: '',
+      depSpecSub: '',
       depOld: '',
       depOldIn: '',
+      depOldSub: '',
       depOther: '',
-      depOtherIn: '',
+      depOtherSub: '',
+      depRel: '',
+      depRelSub: '',
       depUnder16: '',
       chkMinor: false,
       chkForeign: false,
@@ -1027,62 +1085,64 @@
     };
   }
 
-  // 番号系文字列の正規化（全角→半角、Excel数式形式 ="0123..." や先頭 ' の除去、指数表記 1.23E+12 の復元、桁数ゼロ埋め）
-  function normalizeIdNumber(val, expectedLen) {
+  // HTMLに差し込む文字列のエスケープ（氏名等に < & などが含まれても崩れないように）
+  function esc(val) {
     if (val === null || val === undefined) return '';
-    let s = String(val).trim();
-    if (!s) return '';
+    return String(val).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
 
-    // Excel等の数式形式 ="0123456789012" または '0123456789012 を除去
-    if (/^=".*"$/.test(s)) {
-      s = s.slice(2, -1).trim();
-    } else if (s.startsWith('=')) {
-      s = s.slice(1).replace(/^"|"$/g, '').trim();
-    }
-    if (s.startsWith("'")) {
-      s = s.slice(1).trim();
-    }
+  function toHalfWidth(val) {
+    return String(val).replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).replace(/　/g, ' ');
+  }
 
-    // 全角英数字・記号を半角に変換
-    s = s.replace(/[！-～]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0));
-    s = s.replace(/\s+/g, '');
+  // 1.23457E+11 のような指数表記か（下位の桁が失われており、元の番号には復元できない）
+  function isExponentNumber(val) {
+    return /^[+-]?\d+(\.\d+)?[eE][+-]?\d+$/.test(toHalfWidth(stripExcelStringFormula(val)).trim());
+  }
 
-    // 指数表記（例: 1.23457E+12）を整数文字列へ復元
-    if (/^[+-]?\d+(\.\d+)?[eE][+-]?\d+$/.test(s)) {
-      const parts = s.toLowerCase().split('e');
-      const mantissa = parts[0].replace(/^[+-]/, '');
-      const exp = parseInt(parts[1], 10);
-      const dotIdx = mantissa.indexOf('.');
-      let digits = mantissa.replace('.', '');
-      let intDigits = dotIdx === -1 ? digits.length : dotIdx;
-      let targetLen = intDigits + exp;
-      if (targetLen > 0) {
-        if (digits.length < targetLen) {
-          digits = digits.padEnd(targetLen, '0');
-        } else {
-          digits = digits.slice(0, targetLen);
-        }
-        s = digits;
-      }
-    }
+  // 番号系文字列の正規化（全角→半角、="0123..." や先頭 ' の除去、数字以外の除去）。桁数の補完はしない
+  function normalizeIdNumber(val) {
+    if (val === null || val === undefined) return '';
+    if (isExponentNumber(val)) return '';
+    return toHalfWidth(stripExcelStringFormula(val)).replace(/\D/g, '');
+  }
 
-    // ハイフン等を除いた数字列を抽出
-    const digitsOnly = s.replace(/\D/g, '');
-    if (digitsOnly.length > 0 && expectedLen) {
-      // Excel等で先頭ゼロが削られた場合（1〜expectedLen-1桁）は先頭を0埋めして復元
-      if (digitsOnly.length < expectedLen) {
-        return digitsOnly.padStart(expectedLen, '0');
-      }
-      return digitsOnly.slice(0, expectedLen);
-    }
-    return digitsOnly || s;
+  // 検査用数字（チェックデジット）の確認
+  function isValidMyNumber(d) {
+    if (!/^\d{12}$/.test(d)) return false;
+    let sum = 0;
+    for (let n = 1; n <= 11; n++) sum += Number(d[11 - n]) * (n <= 6 ? n + 1 : n - 5);
+    const rem = sum % 11;
+    return Number(d[11]) === (rem <= 1 ? 0 : 11 - rem);
+  }
+  function isValidCorpNumber(d) {
+    if (!/^\d{13}$/.test(d)) return false;
+    let sum = 0;
+    for (let n = 1; n <= 12; n++) sum += Number(d[13 - n]) * (n % 2 === 1 ? 1 : 2);
+    return Number(d[0]) === 9 - (sum % 9);
+  }
+
+  // 番号の誤りを文章で返す（問題なし・未入力なら空文字）
+  function checkIdNumber(val, allowCorp) {
+    const raw = String(val === null || val === undefined ? '' : val).trim();
+    if (!raw) return '';
+    const d = normalizeIdNumber(raw);
+    if (d.length === 12) return isValidMyNumber(d) ? '' : '個人番号の検査用数字が合いません。番号をご確認ください。';
+    if (allowCorp && d.length === 13) return isValidCorpNumber(d) ? '' : '法人番号の検査用数字が合いません。番号をご確認ください。';
+    return (allowCorp ? '12桁（個人番号）又は13桁（法人番号）' : '12桁') + 'で入力してください（現在' + d.length + '桁）。';
+  }
+
+  function updateNumberWarnings() {
+    [['myNumber', false], ['spouseMyNum', false], ['payerCorpNo', true]].forEach(([id, allowCorp]) => {
+      document.getElementById(id + 'Warn').textContent = checkIdNumber(document.getElementById(id).value, allowCorp);
+    });
   }
 
   // ===== アプリ版（GitHub Pages等で公開したとき）だけの機能 =====
   const APP_MODE = /^https?:$/.test(location.protocol) && !!document.getElementById('appPanel');
   const STORAGE_KEY = 'gensen-app-state-v1';
   let autoSaveOn = false;
-  let unsaved = false;
+  let autoSaveFailed = false;
   let installPrompt = null;
 
   function setAutoSaveStatus(msg) {
@@ -1106,13 +1166,13 @@
 
   function persistState() {
     if (!APP_MODE) return;
-    if (!autoSaveOn) { unsaved = true; return; }
+    if (!autoSaveOn) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
-      unsaved = false;
+      autoSaveFailed = false;
       setAutoSaveStatus();
     } catch (e) {
-      unsaved = true;
+      autoSaveFailed = true;
       setAutoSaveStatus('自動保存できませんでした。「データ保存(CSV)」で保存してください。');
     }
   }
@@ -1123,7 +1183,7 @@
       persistState();
     } else {
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) {}
-      unsaved = true;
+      lastSavedSnapshot = '';   // 端末から消えたので未保存扱いに戻す
       setAutoSaveStatus();
     }
   }
@@ -1150,20 +1210,18 @@
       installPrompt = e;
       document.getElementById('installBtn').style.display = '';
     });
-    window.addEventListener('beforeunload', e => {
-      if (unsaved) { e.preventDefault(); e.returnValue = ''; }
-    });
   }
 
-  // 帳票に埋め込む文字の無害化（「<」「&」等を含む値でも帳票が崩れないように）
-  function escHTML(v) {
-    return typeof v === 'string'
-      ? v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
-      : v;
+  // 保存していない変更の検知
+  let lastSavedSnapshot = '';
+  function snapshotState() {
+    return JSON.stringify([appState.report, appState.payer, appState.employees]);
   }
-  function escFields(obj) {
-    return Object.fromEntries(Object.entries(obj).map(([k, v]) => [k, escHTML(v)]));
-  }
+  function markSaved() { lastSavedSnapshot = snapshotState(); }
+  window.addEventListener('beforeunload', e => {
+    if (autoSaveOn && !autoSaveFailed) return;
+    if (snapshotState() !== lastSavedSnapshot) { e.preventDefault(); e.returnValue = ''; }
+  });
 
   function init() {
     const embeddedEl = document.getElementById('embeddedStateData');
@@ -1191,13 +1249,26 @@
     renderSidebar();
     loadEmployeeToForm(appState.currentIndex);
     renderPreview();
+    markSaved();
     setupApp();
+    // 旧版の自動保存データに、令和8年分の様式にない内書が残っている場合は知らせる
+    const old = appState.employees.filter(e => e.depSpecIn || e.depOtherIn);
+    if (old.length > 0) {
+      showMessage('以前の版で入力された扶養親族「特定」「その他」の内書は、令和8年分の様式にない欄のため表示・印刷されません。対象者：' +
+        old.map(e => e.name || '（氏名未入力）').join('、') + '。必要な場合は「従人」欄などに入力し直してください。');
+      old.forEach(e => { delete e.depSpecIn; delete e.depOtherIn; });
+    }
+  }
+
+  // <script>内に埋め込むため「<」を \\u003c に置換（JSONとしては同じ値）
+  function stateToJson() {
+    return JSON.stringify(appState).replace(/</g, '\\u003c');
   }
 
   function saveState() {
     const embeddedEl = document.getElementById('embeddedStateData');
     if (embeddedEl) {
-      embeddedEl.textContent = JSON.stringify(appState);
+      embeddedEl.textContent = stateToJson();
     }
     persistState();
   }
@@ -1206,7 +1277,7 @@
     const era = appState.report.era || '令和';
     const year = appState.report.year || '';
     const yearLabel = year ? (era + year + '年分') : era;
-    const baseName = '給与支払報告書（個人明細書）・源泉徴収票　作成システム';
+    const baseName = '給与支払報告書（個人別明細書）・源泉徴収票　作成システム';
     const headerEl = document.getElementById('headerTitle');
     if (headerEl) headerEl.textContent = baseName;
     document.title = baseName + '（' + yearLabel + '）';
@@ -1250,6 +1321,7 @@
     document.getElementById('payerName').value = appState.payer.name || '';
     document.getElementById('payerAddress').value = appState.payer.address || '';
     document.getElementById('payerPhone').value = appState.payer.phone || '';
+    updateNumberWarnings();
   }
 
   function updatePayer() {
@@ -1257,8 +1329,9 @@
     appState.payer.name = document.getElementById('payerName').value;
     appState.payer.address = document.getElementById('payerAddress').value;
     appState.payer.phone = document.getElementById('payerPhone').value;
+    updateNumberWarnings();
     saveState();
-    renderPreview();
+    schedulePreview();
   }
 
   function renderSidebar() {
@@ -1383,7 +1456,8 @@
       'socialIns','socialInsInner','lifeInsDed','quakeInsDed','housingDed','remarks',
       'spouseStatus','spouseElderly','spouseDedAmount','spouseIncome',
       'spouseKana','spouseName','spouseType','spouseMyNum',
-      'depSpec','depSpecIn','depOld','depOldIn','depOther','depOtherIn','depUnder16',
+      'depSpec','depSpecSub','depOld','depOldIn','depOldSub','depOther','depOtherSub','depRel','depRelSub','depUnder16',
+      'specRelDed','basicDed','incomeAdjDed',
       'midStatus','midYear','midMonth','midDay'
     ];
     textIds.forEach(id => {
@@ -1398,6 +1472,7 @@
       const el = document.getElementById(id);
       if (el) el.value = emp[id] ? '○' : '';
     });
+    updateNumberWarnings();
   }
 
   function updateCurrent() {
@@ -1410,7 +1485,8 @@
       'socialIns','socialInsInner','lifeInsDed','quakeInsDed','housingDed','remarks',
       'spouseStatus','spouseElderly','spouseDedAmount','spouseIncome',
       'spouseKana','spouseName','spouseType','spouseMyNum',
-      'depSpec','depSpecIn','depOld','depOldIn','depOther','depOtherIn','depUnder16',
+      'depSpec','depSpecSub','depOld','depOldIn','depOldSub','depOther','depOtherSub','depRel','depRelSub','depUnder16',
+      'specRelDed','basicDed','incomeAdjDed',
       'midStatus','midYear','midMonth','midDay'
     ];
     textIds.forEach(id => {
@@ -1425,38 +1501,63 @@
       const el = document.getElementById(id);
       if (el) emp[id] = (el.value === '○');
     });
+    updateNumberWarnings();
     saveState();
     renderSidebar();
-    renderPreview();
+    schedulePreview();
+  }
+
+  // 給与所得控除後の給与等の金額（国税庁「年末調整等のための給与所得控除後の給与等の金額の表」に準拠）
+  // 対応年分：令和2～9年分。対応外の年分は null
+  function salaryAfterDeduction(pay, era, year) {
+    if (era !== '令和' || !(year >= 2 && year <= 9)) return null;
+    pay = Math.floor(pay);
+    if (pay >= 8500000) return pay - 1950000;
+    if (pay >= 6600000) return Math.floor(pay * 9 / 10) - 1100000;
+    const a = Math.floor(pay / 4000) * 1000;             // 収入金額÷4（千円未満切捨て）
+    if (pay >= 3600000) return a * 32 / 10 - 440000;
+
+    if (year >= 8) {                                      // 令和8・9年分：最低保障額74万円
+      if (pay >= 2200000) return a * 28 / 10 - 80000;
+      if (pay >= 2196000) return 1456000;
+      if (pay >= 2193000) return 1453000;
+      if (pay >= 2191000) return 1451000;
+      return pay < 741000 ? 0 : pay - 740000;
+    }
+    if (year === 7) {                                     // 令和7年分：最低保障額65万円
+      if (pay >= 1900000) return a * 28 / 10 - 80000;
+      return pay < 651000 ? 0 : pay - 650000;
+    }
+    if (pay >= 1800000) return a * 28 / 10 - 80000;       // 令和2～6年分：最低保障額55万円
+    if (pay >= 1628000) return a * 24 / 10 + 100000;
+    if (pay >= 1624000) return 1074000;
+    if (pay >= 1622000) return 1072000;
+    if (pay >= 1620000) return 1070000;
+    if (pay >= 1619000) return 1069000;
+    return pay < 551000 ? 0 : pay - 550000;
   }
 
   function calcSalaryDeduction() {
-    const pay = Number(document.getElementById('payAmount').value || 0);
-    if (pay <= 0) return;
-    // 国税庁「給与所得控除後の給与等の金額」の算式（令和8・9年分は最低保障74万円、令和7年分は65万円）
-    const year = Number(normalizeIdNumber(appState.report.year));
-    if (appState.report.era !== '令和' || year < 7 || year > 9) {
-      showMessage('自動計算は令和7〜9年分のみ対応しています。金額を直接入力してください。');
+    const payStr = document.getElementById('payAmount').value;
+    if (payStr === '' || Number(payStr) < 0) {
+      showMessage('先に支払金額を入力してください。');
       return;
     }
-    let after;
-    if (year === 7 && pay < 1900000) after = Math.max(0, pay - 650000);
-    else if (year !== 7 && pay < 2191000) after = Math.max(0, pay - 740000);
-    else if (year !== 7 && pay < 2193000) after = 1451000;
-    else if (year !== 7 && pay < 2196000) after = 1453000;
-    else if (year !== 7 && pay < 2200000) after = 1456000;
-    else if (pay < 3600000) after = Math.floor(pay / 4000) * 2800 - 80000;
-    else if (pay < 6600000) after = Math.floor(pay / 4000) * 3200 - 440000;
-    else if (pay < 8500000) after = Math.floor(pay * 9 / 10) - 1100000;
-    else after = pay - 1950000;
-    document.getElementById('afterDeduction').value = after;
+    const year = Number(toHalfWidth(appState.report.year || ''));
+    const after = salaryAfterDeduction(Number(payStr), appState.report.era, year);
+    if (after === null) {
+      showMessage('自動計算は令和2年分～令和9年分に対応しています。この年分は、国税庁の表で確認した金額を直接入力してください。');
+      return;
+    }
+    const adj = Number(document.getElementById('incomeAdjDed').value || 0);
+    document.getElementById('afterDeduction').value = Math.max(0, after - adj);
     updateCurrent();
   }
 
   function fmtNum(val) {
     if (val === '' || val === null || val === undefined) return '';
     const n = Number(val);
-    return isNaN(n) ? val : n.toLocaleString();
+    return isNaN(n) ? esc(val) : n.toLocaleString();
   }
 
   function circleIf(cond) {
@@ -1472,7 +1573,7 @@
   }
 
   function buildCorpNoCells(corpNo) {
-    const cleaned = normalizeIdNumber(corpNo, 13);
+    const cleaned = normalizeIdNumber(corpNo);
     const padded = cleaned.padStart(13, ' ').slice(-13);
     let html = '';
     for (let i = 0; i < 13; i++) {
@@ -1499,10 +1600,9 @@
 
   // 100列精密グリッド
   function generateSingleSlipHTML(emp, isLeft) {
-    const p = escFields(appState.payer);
-    emp = escFields(emp);
-    const myNumDisplay = isLeft ? buildMyNumberBoxes(normalizeIdNumber(emp.myNumber, 12), 9.0) : '';
-    const spouseMyNumDisplay = isLeft ? buildMyNumberBoxes(normalizeIdNumber(emp.spouseMyNum, 12), 7.4) : '';
+    const p = appState.payer;
+    const myNumDisplay = isLeft ? buildMyNumberBoxes(normalizeIdNumber(emp.myNumber), 9.0) : '';
+    const spouseMyNumDisplay = isLeft ? buildMyNumberBoxes(normalizeIdNumber(emp.spouseMyNum), 7.4) : '';
 
     let colsHTML = '';
     for (let i = 0; i < 100; i++) {
@@ -1511,26 +1611,25 @@
 
     const depRows = [1, 2, 3, 4].map(n => `
       <tr style="height:3.1mm;">
-        ${n === 1 ? '<td colspan="3" rowspan="12" class="v-stack bb-thick" style="font-size:4.8pt; line-height:1.22;">控<br>除<br>対<br>象<br>扶<br>養<br>親<br>族</td>' : ''}
+        ${n === 1 ? '<td colspan="3" rowspan="12" class="v-stack bb-thick" style="font-size:4.8pt; line-height:1.22;">控<br>除<br>対<br>象<br>扶<br>養<br>親<br>族<br>等</td>' : ''}
         <td colspan="3" rowspan="3" class="val-center br-thick bb-thick">${n}</td>
-        <td colspan="6" class="th-label" style="font-size:3.8pt;">（フリガナ）</td>
+        <td colspan="6" class="th-label" style="font-size:3.8pt;">(フリガナ)</td>
         <td colspan="23" class="br-thick"></td>
         <td colspan="4" rowspan="2" class="th-label" style="font-size:4.3pt;">区<br>分</td>
         <td colspan="4" rowspan="2" class="br-thick"></td>
 
         ${n === 1 ? '<td colspan="3" rowspan="12" class="v-stack bb-thick" style="font-size:4.4pt; line-height:1.10;">16<br>歳<br>未<br>満<br>の<br>扶<br>養<br>親<br>族</td>' : ''}
         <td colspan="3" rowspan="3" class="val-center br-thick bb-thick">${n}</td>
-        <td colspan="6" class="th-label" style="font-size:3.8pt;">（フリガナ）</td>
+        <td colspan="6" class="th-label" style="font-size:3.8pt;">(フリガナ)</td>
         <td colspan="23" class="br-thick"></td>
         <td colspan="4" rowspan="2" class="th-label" style="font-size:4.3pt;">区<br>分</td>
         <td colspan="4" rowspan="2" class="br-thick"></td>
 
         ${isLeft ? (
-          n === 1 ? '<td colspan="14" rowspan="2" class="th-label wrap-cell bb-thin br-thick" style="font-size:3.6pt; line-height:1.05; padding:0.1mm;">5人目以降の控除対象<br>扶養親族の個人番号</td>' :
+          n === 1 ? '<td colspan="14" rowspan="2" class="th-label wrap-cell bb-thin br-thick" style="font-size:3.6pt; line-height:1.05; padding:0.1mm;">5人目以降の控除対象<br>扶養親族等の個人番号</td>' :
           n === 3 ? '<td colspan="14" rowspan="2" class="th-label wrap-cell bb-thin br-thick" style="font-size:3.6pt; line-height:1.05; padding:0.1mm;">5人目以降の16歳未満の<br>扶養親族の個人番号</td>' : ''
         ) : (
-          n === 1 ? '<td colspan="14" rowspan="6" class="bb-thick br-thick" style="vertical-align:top; padding:0.4mm 0.6mm; font-size:4.4pt;">（備考）</td>' :
-          n === 3 ? '<td colspan="14" rowspan="6" class="bb-thick br-thick slash-cell"></td>' : ''
+          n === 1 ? '<td colspan="14" rowspan="12" class="bb-thick br-thick slash-cell"></td>' : ''
         )}
       </tr>
       <tr style="height:3.4mm;">
@@ -1540,10 +1639,11 @@
         <td colspan="23" class="br-thick"></td>
       </tr>
       <tr style="height:3.2mm;">
+        ${isLeft ? `<td colspan="6" class="th-label bb-thick" style="font-size:4.1pt;">個人番号</td>
+        <td colspan="31" class="br-thick bb-thick mynum-grid-bg"></td>
         <td colspan="6" class="th-label bb-thick" style="font-size:4.1pt;">個人番号</td>
-        <td colspan="31" class="br-thick bb-thick ${isLeft ? 'mynum-grid-bg' : ''}"></td>
-        <td colspan="6" class="th-label bb-thick" style="font-size:4.1pt;">個人番号</td>
-        <td colspan="31" class="br-thick bb-thick ${isLeft ? 'mynum-grid-bg' : 'slash-cell'}"></td>
+        <td colspan="31" class="br-thick bb-thick mynum-grid-bg"></td>` : `<td colspan="37" class="br-thick bb-thick slash-cell"></td>
+        <td colspan="37" class="br-thick bb-thick slash-cell"></td>`}
 
         ${isLeft && n === 1 ? '<td colspan="14" rowspan="4" class="bb-thick br-thick"></td>' : ''}
         ${isLeft && n === 3 ? '<td colspan="14" rowspan="4" class="bb-thick br-thick"></td>' : ''}
@@ -1569,12 +1669,12 @@
         <tr style="height:4.1mm;">
           <td colspan="4" rowspan="5" class="v-stack bb-thick" style="font-size:5pt;">支<br>払<br>を<br>受<br>け<br>る<br>者</td>
           <td colspan="4" rowspan="5" class="v-stack bb-thick br-thick" style="font-size:5pt;">住<br><br>所</td>
-          <td colspan="44" rowspan="5" class="val-text wrap-cell bb-thick br-thick" style="vertical-align:top; padding:0.4mm 1mm;">
+          <td colspan="44" rowspan="5" class="val-text fit-cell bb-thick br-thick" style="vertical-align:top; padding:0.4mm 1mm;">
             <div style="font-size:4.8pt; line-height:1;">※区分</div>
-            <div style="margin-top:1.5mm;">${emp.address || ''}</div>
+            <div class="fit-box fit-wrap" style="font-size:9.2pt; top:3mm;">${esc(emp.address)}</div>
           </td>
           <td colspan="12" class="th-label bb-thick">（受給者番号）</td>
-          <td colspan="36" class="val-text bb-thick br-thick">${emp.recipientNo || ''}</td>
+          <td colspan="36" class="val-text fit-cell bb-thick br-thick"><div class="fit-box fit-line" style="font-size:9.2pt;">${esc(emp.recipientNo)}</div></td>
         </tr>
         <tr style="height:4.1mm;">
           <td colspan="12" class="th-label bb-thick">（個人番号）</td>
@@ -1582,240 +1682,199 @@
         </tr>
         <tr style="height:4.1mm;">
           <td colspan="12" class="th-label bb-thick">（役職名）</td>
-          <td colspan="36" class="val-text bb-thick br-thick">${emp.jobTitle || ''}</td>
+          <td colspan="36" class="val-text fit-cell bb-thick br-thick"><div class="fit-box fit-line" style="font-size:9.2pt;">${esc(emp.jobTitle)}</div></td>
         </tr>
         <tr style="height:3.5mm;">
           <td colspan="8" rowspan="2" class="th-label bb-thick">氏<br><br>名</td>
-          <td colspan="40" class="bb-dot br-thick" style="font-size:4.8pt; padding-left:1mm;">（フリガナ）<span style="font-size:7pt;">${emp.kana || ''}</span></td>
+          <td colspan="40" class="fit-cell bb-dot br-thick" style="font-size:4.8pt; padding-left:1mm;">（フリガナ）<div class="fit-box fit-line" style="font-size:7pt; left:11mm;">${esc(emp.kana)}</div></td>
         </tr>
         <tr style="height:4.9mm;">
-          <td colspan="40" class="val-text bb-thick br-thick" style="font-size:10.5pt; padding-left:2mm;">${emp.name || ''}</td>
+          <td colspan="40" class="val-text fit-cell bb-thick br-thick"><div class="fit-box fit-line" style="font-size:10.5pt; left:2mm;">${esc(emp.name)}</div></td>
         </tr>
         ` : `
         <tr style="height:4.9mm;">
           <td colspan="4" rowspan="4" class="v-stack bb-thick" style="font-size:5pt;">支<br>払<br>を<br>受<br>け<br>る<br>者</td>
           <td colspan="4" rowspan="4" class="v-stack bb-thick br-thick" style="font-size:4.7pt; line-height:1.15;">住<br>所<br>又<br>は<br>居<br>所</td>
-          <td colspan="44" rowspan="4" class="val-text wrap-cell bb-thick br-thick" style="vertical-align:top; padding:1.5mm 1mm;">${emp.address || ''}</td>
+          <td colspan="44" rowspan="4" class="val-text fit-cell bb-thick br-thick"><div class="fit-box fit-wrap" style="font-size:9.2pt; top:1.5mm;">${esc(emp.address)}</div></td>
           <td colspan="12" class="th-label bb-thick">（受給者番号）</td>
-          <td colspan="36" class="val-text bb-thick br-thick">${emp.recipientNo || ''}</td>
+          <td colspan="36" class="val-text fit-cell bb-thick br-thick"><div class="fit-box fit-line" style="font-size:9.2pt;">${esc(emp.recipientNo)}</div></td>
         </tr>
         <tr style="height:4.9mm;">
           <td colspan="12" class="th-label bb-thick">（役職名）</td>
-          <td colspan="36" class="val-text bb-thick br-thick">${emp.jobTitle || ''}</td>
+          <td colspan="36" class="val-text fit-cell bb-thick br-thick"><div class="fit-box fit-line" style="font-size:9.2pt;">${esc(emp.jobTitle)}</div></td>
         </tr>
         <tr style="height:3.9mm;">
           <td colspan="8" rowspan="2" class="th-label bb-thick">氏<br><br>名</td>
-          <td colspan="40" class="bb-dot br-thick" style="font-size:4.8pt; padding-left:1mm;">（フリガナ）<span style="font-size:7pt;">${emp.kana || ''}</span></td>
+          <td colspan="40" class="fit-cell bb-dot br-thick" style="font-size:4.8pt; padding-left:1mm;">（フリガナ）<div class="fit-box fit-line" style="font-size:7pt; left:11mm;">${esc(emp.kana)}</div></td>
         </tr>
         <tr style="height:5.8mm;">
-          <td colspan="40" class="val-text bb-thick br-thick" style="font-size:10.5pt; padding-left:2mm;">${emp.name || ''}</td>
+          <td colspan="40" class="val-text fit-cell bb-thick br-thick"><div class="fit-box fit-line" style="font-size:10.5pt; left:2mm;">${esc(emp.name)}</div></td>
         </tr>
         `}
 
-        <tr style="height:3.7mm;">
+        <tr style="height:4.6mm;">
           <td colspan="16" class="th-label">種　　別</td>
           <td colspan="21" class="th-label bl-thick">支　払　金　額</td>
-          <td colspan="21" class="th-label bl-thick">給与所得控除後の金額</td>
+          <td colspan="21" class="th-label bl-thick" style="font-size:4.8pt;">給与所得控除後の金額<br>（調 整 控 除 後）</td>
           <td colspan="21" class="th-label bl-thick">所得控除の額の合計額</td>
           <td colspan="21" class="th-label bl-thick br-thick">源 泉 徴 収 税 額</td>
         </tr>
         <tr style="height:6.3mm;">
-          <td colspan="16" class="val-center bb-thick" style="font-size:10pt;">${emp.payType || ''}</td>
+          <td colspan="16" class="fit-cell bb-thick"><div class="fit-box fit-line" style="font-size:10pt; left:0.4mm; justify-content:safe center;">${esc(emp.payType)}</div></td>
           <td colspan="21" class="val-num bl-thick bb-thick" style="position:relative;">
-            <span style="position:absolute; top:0.2mm; left:0.8mm; font-size:4.6pt;">内</span>
-            <span style="position:absolute; top:0.2mm; right:0.8mm; font-size:4.6pt;">円</span>
+            <span style="position:absolute; top:0.45mm; left:0.8mm; font-size:4.6pt;">内</span>
+            <span style="position:absolute; top:0.45mm; right:0.8mm; font-size:4.6pt;">円</span>
             ${fmtNum(emp.payAmount)}
           </td>
           <td colspan="21" class="val-num bl-thick bb-thick" style="position:relative;">
-            <span style="position:absolute; top:0.2mm; right:0.8mm; font-size:4.6pt;">円</span>
+            <span style="position:absolute; top:0.45mm; right:0.8mm; font-size:4.6pt;">円</span>
             ${fmtNum(emp.afterDeduction)}
           </td>
           <td colspan="21" class="val-num bl-thick bb-thick" style="position:relative;">
-            <span style="position:absolute; top:0.2mm; left:0.8mm; font-size:4.6pt;">内</span>
-            <span style="position:absolute; top:0.2mm; right:0.8mm; font-size:4.6pt;">円</span>
+            <span style="position:absolute; top:0.45mm; right:0.8mm; font-size:4.6pt;">円</span>
             ${fmtNum(emp.totalDeduction)}
           </td>
           <td colspan="21" class="val-num bl-thick bb-thick br-thick" style="position:relative;">
-            <span style="position:absolute; top:0.2mm; left:0.8mm; font-size:4.6pt;">内</span>
-            <span style="position:absolute; top:0.2mm; right:0.8mm; font-size:4.6pt;">円</span>
+            <span style="position:absolute; top:0.45mm; left:0.8mm; font-size:4.6pt;">内</span>
+            <span style="position:absolute; top:0.45mm; right:0.8mm; font-size:4.6pt;">円</span>
             ${fmtNum(emp.taxAmount)}
           </td>
         </tr>
 
-        <tr style="height:4.3mm;">
-          <td colspan="10" rowspan="2" class="th-label wrap-cell" style="font-size:4.6pt;">（源泉）控除対象配偶者<br>の有無等</td>
-          <td colspan="4" rowspan="2" class="th-label" style="font-size:5pt;">老人</td>
-          <td colspan="18" rowspan="2" class="th-label bl-thick wrap-cell">配偶者（特別）<br>控　除　の　額</td>
-          <td colspan="36" class="th-label bl-thick wrap-cell">控除対象扶養親族の数<br>（配偶者を除く。）</td>
-          <td colspan="8" rowspan="2" class="th-label bl-thick wrap-cell" style="font-size:4.4pt;">16歳未満<br>扶養親族<br>の数</td>
-          <td colspan="16" class="th-label bl-thick wrap-cell">障害者の数<br>（本人を除く。）</td>
-          <td colspan="8" rowspan="2" class="th-label bl-thick br-thick wrap-cell" style="font-size:4.4pt;">非居住者<br>である<br>親族の数</td>
+        <tr style="height:4.5mm;">
+          <td colspan="10" rowspan="2" class="th-label" style="font-size:4.3pt;">（源泉）<br>控除対象配偶者<br>の有無等</td>
+          <td colspan="4" rowspan="2" class="th-label" style="font-size:4.8pt;">老人</td>
+          <td colspan="14" rowspan="2" class="th-label bl-thick">配偶者（特別）<br>控 除 の 額</td>
+          <td colspan="41" class="th-label bl-thick">控除対象扶養親族等の数<br>（配偶者を除く。）</td>
+          <td colspan="8" rowspan="2" class="th-label bl-thick" style="font-size:4.4pt;">16歳未満<br>扶養親族<br>の数</td>
+          <td colspan="15" class="th-label bl-thick">障害者の数<br>（本人を除く。）</td>
+          <td colspan="8" rowspan="2" class="th-label bl-thick br-thick" style="font-size:4.4pt;">非居住者<br>である<br>親族の数</td>
         </tr>
-        <tr style="height:3.4mm;">
-          <td colspan="12" class="th-label bl-thick">特　定</td>
-          <td colspan="12" class="th-label">老　人</td>
-          <td colspan="12" class="th-label">そ の 他</td>
-          <td colspan="8" class="th-label bl-thick">特　別</td>
-          <td colspan="8" class="th-label">その他</td>
+        <tr style="height:2.8mm;">
+          <td colspan="9" class="th-label bl-thick">特　定</td>
+          <td colspan="14" class="th-label bl-thick">老　人</td>
+          <td colspan="9" class="th-label bl-thick">その他</td>
+          <td colspan="9" class="th-label bl-thick">特　親</td>
+          <td colspan="10" class="th-label bl-thick">特　別</td>
+          <td colspan="5" class="th-label">その他</td>
         </tr>
-        <tr style="height:5.2mm;">
-          <td colspan="5" class="val-center bb-thick" style="font-size:6.2pt;">${emp.spouseStatus === '有' ? '<span class="oval-mark">有</span>' : '有'}</td>
-          <td colspan="5" class="val-center bb-thick" style="font-size:5.5pt;">${emp.spouseStatus === '従有' ? '<span class="oval-mark">従有</span>' : '従有'}</td>
-          <td colspan="4" class="val-center bb-thick" style="font-size:9.5pt;">${emp.spouseElderly || ''}</td>
-          <td colspan="18" class="val-num bl-thick bb-thick" style="position:relative; padding-top:0.2mm !important; padding-bottom:1.4mm !important; font-size:12pt !important;">
-            <span style="position:absolute; bottom:0.2mm; right:0.8mm; font-size:4.6pt;">円</span>
-            ${fmtNum(emp.spouseDedAmount)}
-          </td>
-          <td colspan="4" class="val-center bl-thick bb-thick" style="position:relative; font-size:9.5pt;">
-            <span style="position:absolute; bottom:0.2mm; left:0.3mm; font-size:4.2pt;">内</span>
-            ${emp.depSpecIn || ''}
-          </td>
-          <td colspan="8" class="val-center bb-thick" style="position:relative; font-size:9.5pt;">
-            <span style="position:absolute; bottom:0.2mm; right:0.3mm; font-size:4.2pt;">人</span>
-            ${emp.depSpec || ''}
-          </td>
-          <td colspan="4" class="val-center bb-thick" style="position:relative; font-size:9.5pt;">
-            <span style="position:absolute; bottom:0.2mm; left:0.3mm; font-size:4.2pt;">内</span>
-            ${emp.depOldIn || ''}
-          </td>
-          <td colspan="8" class="val-center bb-thick" style="position:relative; font-size:9.5pt;">
-            <span style="position:absolute; bottom:0.2mm; right:0.3mm; font-size:4.2pt;">人</span>
-            ${emp.depOld || ''}
-          </td>
-          <td colspan="4" class="val-center bb-thick" style="position:relative; font-size:9.5pt;">
-            <span style="position:absolute; bottom:0.2mm; left:0.3mm; font-size:4.2pt;">内</span>
-            ${emp.depOtherIn || ''}
-          </td>
-          <td colspan="8" class="val-center bb-thick" style="position:relative; font-size:9.5pt;">
-            <span style="position:absolute; bottom:0.2mm; right:0.3mm; font-size:4.2pt;">人</span>
-            ${emp.depOther || ''}
-          </td>
-          <td colspan="8" class="val-center bl-thick bb-thick" style="position:relative; font-size:9.5pt;">
-            <span style="position:absolute; bottom:0.2mm; right:0.3mm; font-size:4.2pt;">人</span>
-            ${emp.depUnder16 || ''}
-          </td>
-          <td colspan="4" class="val-center bl-thick bb-thick" style="font-size:4.2pt; vertical-align:bottom; text-align:left;">内</td>
-          <td colspan="4" class="val-center bb-thick" style="font-size:4.2pt; vertical-align:bottom; text-align:right;">人</td>
-          <td colspan="8" class="val-center bb-thick" style="font-size:4.2pt; vertical-align:bottom; text-align:right;">人</td>
-          <td colspan="8" class="val-center bl-thick bb-thick br-thick" style="font-size:4.2pt; vertical-align:bottom; text-align:right;">人</td>
+        <tr style="height:3.0mm;">
+          <td colspan="5" class="th-label" style="font-size:4.2pt;">有</td>
+          <td colspan="5" class="th-label" style="font-size:4.2pt;">従有</td>
+          <td colspan="4" rowspan="2" class="circle-cell bb-thick">${esc(emp.spouseElderly)}</td>
+          <td colspan="14" rowspan="2" class="val-num bl-thick bb-thick" style="position:relative; font-size:11pt !important;"><span class="unit-r">円</span>${fmtNum(emp.spouseDedAmount)}</td>
+          <td colspan="5" class="bl-thick" style="font-size:4.2pt; text-align:right;">人</td>
+          <td colspan="4" class="" style="font-size:4.2pt; text-align:right;">従人</td>
+          <td colspan="5" class="bl-thick" style="font-size:4.2pt; text-align:right;">内</td>
+          <td colspan="5" class="" style="font-size:4.2pt; text-align:right;">人</td>
+          <td colspan="4" class="" style="font-size:4.2pt; text-align:right;">従人</td>
+          <td colspan="5" class="bl-thick" style="font-size:4.2pt; text-align:right;">人</td>
+          <td colspan="4" class="" style="font-size:4.2pt; text-align:right;">従人</td>
+          <td colspan="5" class="bl-thick" style="font-size:4.2pt; text-align:right;">人</td>
+          <td colspan="4" class="" style="font-size:4.2pt; text-align:right;">従人</td>
+          <td colspan="8" rowspan="2" class="val-center bb-thick bl-thick" style="position:relative; font-size:9.5pt; padding-top:1.4mm;"><span class="unit-r">人</span>${esc(emp.depUnder16)}</td>
+          <td colspan="5" rowspan="2" class="bb-thick bl-thick" style="position:relative;"><span class="unit-l">内</span></td>
+          <td colspan="5" rowspan="2" class="bb-thick" style="position:relative;"><span class="unit-r">人</span></td>
+          <td colspan="5" rowspan="2" class="bb-thick" style="position:relative;"><span class="unit-r">人</span></td>
+          <td colspan="8" rowspan="2" class="bb-thick bl-thick br-thick" style="position:relative;"><span class="unit-r">人</span></td>
+        </tr>
+        <tr style="height:3.9mm;">
+          <td colspan="5" class="circle-cell bb-thick">${circleIf(emp.spouseStatus === '有')}</td>
+          <td colspan="5" class="circle-cell bb-thick">${circleIf(emp.spouseStatus === '従有')}</td>
+          <td colspan="5" class="val-center bl-thick bb-thick" style="font-size:9pt;">${esc(emp.depSpec)}</td>
+          <td colspan="4" class="val-center bb-thick" style="font-size:9pt;">${esc(emp.depSpecSub)}</td>
+          <td colspan="5" class="val-center bl-thick bb-thick" style="font-size:9pt;">${esc(emp.depOldIn)}</td>
+          <td colspan="5" class="val-center bb-thick" style="font-size:9pt;">${esc(emp.depOld)}</td>
+          <td colspan="4" class="val-center bb-thick" style="font-size:9pt;">${esc(emp.depOldSub)}</td>
+          <td colspan="5" class="val-center bl-thick bb-thick" style="font-size:9pt;">${esc(emp.depOther)}</td>
+          <td colspan="4" class="val-center bb-thick" style="font-size:9pt;">${esc(emp.depOtherSub)}</td>
+          <td colspan="5" class="val-center bl-thick bb-thick" style="font-size:9pt;">${esc(emp.depRel)}</td>
+          <td colspan="4" class="val-center bb-thick" style="font-size:9pt;">${esc(emp.depRelSub)}</td>
         </tr>
 
-        <tr style="height:3.7mm;">
-          <td colspan="25" class="th-label">社会保険料等の金額</td>
-          <td colspan="25" class="th-label bl-thick">生命保険料の控除額</td>
-          <td colspan="25" class="th-label bl-thick">地震保険料の控除額</td>
-          <td colspan="25" class="th-label bl-thick br-thick">住宅借入金等特別控除の額</td>
+        <tr style="height:3.6mm;">
+          <td colspan="20" class="th-label">特定親族特別控除の額</td>
+          <td colspan="20" class="th-label bl-thick">社会保険料等の金額</td>
+          <td colspan="20" class="th-label bl-thick">生命保険料の控除額</td>
+          <td colspan="20" class="th-label bl-thick">地震保険料の控除額</td>
+          <td colspan="20" class="th-label bl-thick br-thick" style="font-size:4.8pt;">住宅借入金等特別控除の額</td>
         </tr>
-        <tr style="height:5.6mm;">
-          <td colspan="25" class="val-num bb-thick" style="position:relative;">
-            <span style="position:absolute; top:0.2mm; left:0.8mm; font-size:4.6pt;">内 <span style="font-size:8.5pt;">${emp.socialInsInner ? fmtNum(emp.socialInsInner) : ''}</span></span>
-            <span style="position:absolute; top:0.2mm; right:0.8mm; font-size:4.6pt;">円</span>
-            ${fmtNum(emp.socialIns)}
-          </td>
-          <td colspan="25" class="val-num bl-thick bb-thick" style="position:relative;">
-            <span style="position:absolute; top:0.2mm; right:0.8mm; font-size:4.6pt;">円</span>
-            ${fmtNum(emp.lifeInsDed)}
-          </td>
-          <td colspan="25" class="val-num bl-thick bb-thick" style="position:relative;">
-            <span style="position:absolute; top:0.2mm; right:0.8mm; font-size:4.6pt;">円</span>
-            ${fmtNum(emp.quakeInsDed)}
-          </td>
-          <td colspan="25" class="val-num bl-thick bb-thick br-thick" style="position:relative;">
-            <span style="position:absolute; top:0.2mm; right:0.8mm; font-size:4.6pt;">円</span>
-            ${fmtNum(emp.housingDed)}
-          </td>
+        <tr style="height:6.2mm;">
+          <td colspan="20" class="val-num bb-thick" style="position:relative;"><span class="unit-r">円</span>${fmtNum(emp.specRelDed)}</td>
+          <td colspan="20" class="val-num bl-thick bb-thick" style="position:relative; padding-top:2.4mm !important;"><span class="unit-l">内 <span style="font-size:7pt;">${fmtNum(emp.socialInsInner)}</span></span><span class="unit-r">円</span>${fmtNum(emp.socialIns)}</td>
+          <td colspan="20" class="val-num bl-thick bb-thick" style="position:relative;"><span class="unit-r">円</span>${fmtNum(emp.lifeInsDed)}</td>
+          <td colspan="20" class="val-num bl-thick bb-thick" style="position:relative;"><span class="unit-r">円</span>${fmtNum(emp.quakeInsDed)}</td>
+          <td colspan="20" class="val-num bl-thick bb-thick br-thick" style="position:relative;"><span class="unit-r">円</span>${fmtNum(emp.housingDed)}</td>
         </tr>
 
-        <tr style="height:${isLeft ? '16.0mm' : '19.0mm'};">
-          <td colspan="100" class="bb-thick br-thick wrap-cell" style="vertical-align:top; padding:0.6mm 1mm;">
+        <tr style="height:${isLeft ? '14.5mm' : '17.5mm'};">
+          <td colspan="100" class="fit-cell bb-thick br-thick" style="vertical-align:top; padding:0.6mm 1mm;">
             <div style="font-size:5.6pt;">（摘要）</div>
-            <div class="val-text wrap-cell" style="font-size:8.8pt; white-space:pre-wrap; margin-top:0.3mm;">${emp.remarks || ''}</div>
+            <div class="fit-box fit-wrap" style="font-size:8.8pt; top:3mm;">${esc(emp.remarks)}</div>
           </td>
         </tr>
 
         <tr style="height:7.0mm;">
-          <td colspan="6" class="th-label br-thick bb-thick wrap-cell" style="font-size:4.2pt;">生命保険料<br>の金額の<br>内訳</td>
+          <td colspan="6" class="th-label br-thick bb-thick wrap-cell" style="font-size:4.2pt;">生命保険<br>料の金額<br>の内訳</td>
           <td colspan="10" class="th-label bb-thick wrap-cell" style="font-size:4.5pt;">新生命保険料<br>の金額</td>
-          <td colspan="9" class="br-thick bb-thick" style="position:relative;"><span style="position:absolute; top:0.2mm; right:0.4mm; font-size:4.2pt;">円</span></td>
+          <td colspan="9" class="br-thick bb-thick" style="position:relative;"><span style="position:absolute; top:0.45mm; right:0.4mm; font-size:4.2pt;">円</span></td>
           <td colspan="10" class="th-label bb-thick wrap-cell" style="font-size:4.5pt;">旧生命保険料<br>の金額</td>
-          <td colspan="9" class="br-thick bb-thick" style="position:relative;"><span style="position:absolute; top:0.2mm; right:0.4mm; font-size:4.2pt;">円</span></td>
+          <td colspan="9" class="br-thick bb-thick" style="position:relative;"><span style="position:absolute; top:0.45mm; right:0.4mm; font-size:4.2pt;">円</span></td>
           <td colspan="10" class="th-label bb-thick wrap-cell" style="font-size:4.5pt;">介護医療保<br>険料の金額</td>
-          <td colspan="9" class="br-thick bb-thick" style="position:relative;"><span style="position:absolute; top:0.2mm; right:0.4mm; font-size:4.2pt;">円</span></td>
+          <td colspan="9" class="br-thick bb-thick" style="position:relative;"><span style="position:absolute; top:0.45mm; right:0.4mm; font-size:4.2pt;">円</span></td>
           <td colspan="10" class="th-label bb-thick wrap-cell" style="font-size:4.5pt;">新個人年金<br>保険料の金額</td>
-          <td colspan="9" class="br-thick bb-thick" style="position:relative;"><span style="position:absolute; top:0.2mm; right:0.4mm; font-size:4.2pt;">円</span></td>
+          <td colspan="9" class="br-thick bb-thick" style="position:relative;"><span style="position:absolute; top:0.45mm; right:0.4mm; font-size:4.2pt;">円</span></td>
           <td colspan="9" class="th-label bb-thick wrap-cell" style="font-size:4.3pt;">旧個人年金<br>保険料の金額</td>
-          <td colspan="9" class="bb-thick br-thick" style="position:relative;"><span style="position:absolute; top:0.2mm; right:0.4mm; font-size:4.2pt;">円</span></td>
+          <td colspan="9" class="bb-thick br-thick" style="position:relative;"><span style="position:absolute; top:0.45mm; right:0.4mm; font-size:4.2pt;">円</span></td>
         </tr>
 
         <tr style="height:4.7mm;">
-          <td colspan="6" rowspan="2" class="th-label br-thick bb-thick wrap-cell" style="font-size:4.1pt;">住宅借入金<br>等特別控除<br>の額の内訳</td>
+          <td colspan="6" rowspan="2" class="th-label br-thick bb-thick wrap-cell" style="font-size:4.1pt;">住宅借入<br>金等特別<br>控除の額<br>の内訳</td>
           <td colspan="10" class="th-label wrap-cell" style="font-size:4.1pt;">住宅借入金等<br>特別控除適用数</td>
           <td colspan="9" class="br-thick"></td>
           <td colspan="10" class="th-label wrap-cell" style="font-size:4.3pt;">居住開始年月<br>日（1回目）</td>
           <td colspan="9" class="br-thick" style="font-size:4pt; text-align:center;">年　　月　　日</td>
-          <td colspan="10" class="th-label wrap-cell" style="font-size:4pt;">住宅借入金等<br>特別控除区分（1回目）</td>
+          <td colspan="10" class="th-label wrap-cell" style="font-size:3.7pt;">住宅借入金等特別<br>控除区分（1回目）</td>
           <td colspan="9" class="br-thick"></td>
           <td colspan="10" class="th-label wrap-cell" style="font-size:4pt;">住宅借入金等<br>年末残高（1回目）</td>
-          <td colspan="27" class="br-thick" style="position:relative;"><span style="position:absolute; top:0.2mm; right:0.5mm; font-size:4.2pt;">円</span></td>
+          <td colspan="27" class="br-thick" style="position:relative;"><span style="position:absolute; top:0.45mm; right:0.5mm; font-size:4.2pt;">円</span></td>
         </tr>
         <tr style="height:4.7mm;">
           <td colspan="10" class="th-label bb-thick wrap-cell" style="font-size:4.1pt;">住宅借入金等<br>特別控除可能額</td>
-          <td colspan="9" class="br-thick bb-thick" style="position:relative;"><span style="position:absolute; top:0.2mm; right:0.4mm; font-size:4.2pt;">円</span></td>
+          <td colspan="9" class="br-thick bb-thick" style="position:relative;"><span style="position:absolute; top:0.45mm; right:0.4mm; font-size:4.2pt;">円</span></td>
           <td colspan="10" class="th-label bb-thick wrap-cell" style="font-size:4.3pt;">居住開始年月<br>日（2回目）</td>
           <td colspan="9" class="br-thick bb-thick" style="font-size:4pt; text-align:center;">年　　月　　日</td>
-          <td colspan="10" class="th-label bb-thick wrap-cell" style="font-size:4pt;">住宅借入金等<br>特別控除区分（2回目）</td>
+          <td colspan="10" class="th-label bb-thick wrap-cell" style="font-size:3.7pt;">住宅借入金等特別<br>控除区分（2回目）</td>
           <td colspan="9" class="br-thick bb-thick"></td>
           <td colspan="10" class="th-label bb-thick wrap-cell" style="font-size:4pt;">住宅借入金等<br>年末残高（2回目）</td>
-          <td colspan="27" class="bb-thick br-thick" style="position:relative;"><span style="position:absolute; top:0.2mm; right:0.5mm; font-size:4.2pt;">円</span></td>
+          <td colspan="27" class="bb-thick br-thick" style="position:relative;"><span style="position:absolute; top:0.45mm; right:0.5mm; font-size:4.2pt;">円</span></td>
         </tr>
 
-        ${isLeft ? `
         <tr style="height:3.6mm;">
-          <td colspan="6" rowspan="3" class="th-label br-thick bb-thick wrap-cell" style="font-size:4.1pt;">（源泉・特別）<br>控除対象<br>配偶者</td>
-          <td colspan="7" class="th-label" style="font-size:4pt;">（フリガナ）</td>
-          <td colspan="22" class="val-text br-thick" style="font-size:6pt;">${emp.spouseKana || ''}</td>
+          <td colspan="6" rowspan="3" class="th-label br-thick bb-thick" style="font-size:4.1pt;">（源泉・<br>特別）<br>控除対象<br>配偶者</td>
+          <td colspan="7" class="th-label" style="font-size:4pt;">(フリガナ)</td>
+          <td colspan="22" class="val-text fit-cell br-thick"><div class="fit-box fit-line" style="font-size:6pt;">${esc(emp.spouseKana)}</div></td>
           <td colspan="4" rowspan="2" class="th-label" style="font-size:4.5pt;">区<br>分</td>
-          <td colspan="4" rowspan="2" class="val-center br-thick">${emp.spouseType || ''}</td>
-          <td colspan="9" rowspan="3" class="th-label bb-thick wrap-cell" style="font-size:4.5pt;">配偶者の<br>合計所得</td>
-          <td colspan="12" rowspan="3" class="val-num br-thick bb-thick" style="position:relative; font-size:10.5pt !important;">
-            <span style="position:absolute; top:0.2mm; right:0.4mm; font-size:4.2pt;">円</span>
-            ${fmtNum(emp.spouseIncome)}
-          </td>
-          <td colspan="9" rowspan="3" class="th-label bb-thick wrap-cell" style="font-size:4.3pt;">国民年金保険<br>料等の金額</td>
-          <td colspan="9" rowspan="3" class="br-thick bb-thick" style="position:relative;"><span style="position:absolute; top:0.2mm; right:0.4mm; font-size:4.2pt;">円</span></td>
-          <td colspan="9" rowspan="3" class="th-label bb-thick wrap-cell" style="font-size:4.3pt;">旧長期損害<br>保険料の金額</td>
-          <td colspan="9" rowspan="3" class="bb-thick br-thick" style="position:relative;"><span style="position:absolute; top:0.2mm; right:0.4mm; font-size:4.2pt;">円</span></td>
+          <td colspan="4" rowspan="2" class="val-center br-thick">${esc(emp.spouseType)}</td>
+          <td colspan="9" rowspan="3" class="th-label bb-thick" style="font-size:4.5pt;">配偶者の<br>合計所得</td>
+          <td colspan="12" rowspan="3" class="val-num br-thick bb-thick" style="position:relative; font-size:10.5pt !important;"><span class="unit-r">円</span>${fmtNum(emp.spouseIncome)}</td>
+          <td colspan="9" rowspan="2" class="th-label" style="font-size:4.3pt;">国民年金保険<br>料等の金額</td>
+          <td colspan="9" rowspan="2" class="br-thick" style="position:relative;"><span class="unit-r">円</span></td>
+          <td colspan="9" rowspan="2" class="th-label" style="font-size:4.3pt;">旧長期損害<br>保険料の金額</td>
+          <td colspan="9" rowspan="2" class="br-thick" style="position:relative;"><span class="unit-r">円</span></td>
         </tr>
         <tr style="height:4.2mm;">
           <td colspan="7" class="th-label">氏　名</td>
-          <td colspan="22" class="val-text br-thick" style="font-size:7.2pt;">${emp.spouseName || ''}</td>
+          <td colspan="22" class="val-text fit-cell br-thick"><div class="fit-box fit-line" style="font-size:7.6pt;">${esc(emp.spouseName)}</div></td>
         </tr>
-        <tr style="height:3.8mm;">
-          <td colspan="7" class="th-label bb-thick" style="font-size:4.3pt;">個人番号</td>
-          <td colspan="30" class="val-text br-thick bb-thick mynum-grid-bg">${spouseMyNumDisplay}</td>
+        <tr style="height:4.2mm;">
+          ${isLeft ? `<td colspan="7" class="th-label bb-thick" style="font-size:4.3pt;">個人番号</td>
+          <td colspan="30" class="val-text br-thick bb-thick mynum-grid-bg">${spouseMyNumDisplay}</td>` : '<td colspan="37" class="br-thick bb-thick slash-cell"></td>'}
+          <td colspan="9" class="th-label bb-thick" style="font-size:4.3pt;">基礎控除の額</td>
+          <td colspan="9" class="val-sub br-thick bb-thick"><span class="unit-r">円</span>${fmtNum(emp.basicDed)}</td>
+          <td colspan="9" class="th-label bb-thick" style="font-size:4.3pt;">所得金額<br>調整控除額</td>
+          <td colspan="9" class="val-sub br-thick bb-thick"><span class="unit-r">円</span>${fmtNum(emp.incomeAdjDed)}</td>
         </tr>
-        ` : `
-        <tr style="height:5.3mm;">
-          <td colspan="6" rowspan="2" class="th-label br-thick bb-thick wrap-cell" style="font-size:4.1pt;">（源泉・特別）<br>控除対象<br>配偶者</td>
-          <td colspan="7" class="th-label" style="font-size:4pt;">（フリガナ）</td>
-          <td colspan="22" class="val-text br-thick" style="font-size:6pt;">${emp.spouseKana || ''}</td>
-          <td colspan="4" rowspan="2" class="th-label bb-thick" style="font-size:4.5pt;">区<br><br>分</td>
-          <td colspan="4" rowspan="2" class="val-center br-thick bb-thick">${emp.spouseType || ''}</td>
-          <td colspan="9" rowspan="2" class="th-label bb-thick wrap-cell" style="font-size:4.5pt;">配偶者の<br>合計所得</td>
-          <td colspan="12" rowspan="2" class="val-num br-thick bb-thick" style="position:relative; font-size:10.5pt !important;">
-            <span style="position:absolute; top:0.2mm; right:0.4mm; font-size:4.2pt;">円</span>
-            ${fmtNum(emp.spouseIncome)}
-          </td>
-          <td colspan="9" rowspan="2" class="th-label bb-thick wrap-cell" style="font-size:4.3pt;">国民年金保険<br>料等の金額</td>
-          <td colspan="9" rowspan="2" class="br-thick bb-thick" style="position:relative;"><span style="position:absolute; top:0.2mm; right:0.4mm; font-size:4.2pt;">円</span></td>
-          <td colspan="9" rowspan="2" class="th-label bb-thick wrap-cell" style="font-size:4.3pt;">旧長期損害<br>保険料の金額</td>
-          <td colspan="9" rowspan="2" class="bb-thick br-thick" style="position:relative;"><span style="position:absolute; top:0.2mm; right:0.4mm; font-size:4.2pt;">円</span></td>
-        </tr>
-        <tr style="height:6.3mm;">
-          <td colspan="7" class="th-label bb-thick">氏　名</td>
-          <td colspan="22" class="val-text br-thick bb-thick" style="font-size:7.2pt;">${emp.spouseName || ''}</td>
-        </tr>
-        `}
 
         ${depRows}
 
@@ -1826,9 +1885,10 @@
           <td colspan="4" rowspan="2" class="th-label bb-thick wrap-cell" style="font-size:4.1pt;">災<br>害<br>者</td>
           <td colspan="4" rowspan="2" class="th-label bb-thick wrap-cell" style="font-size:4.1pt;">乙<br><br>欄</td>
           <td colspan="8" class="th-label" style="font-size:4.1pt;">本人が障害者</td>
-          <td colspan="5" rowspan="2" class="th-label bb-thick wrap-cell" style="font-size:4.1pt;">寡<br><br>婦</td>
-          <td colspan="5" rowspan="2" class="th-label bb-thick wrap-cell" style="font-size:4.1pt;">ひ<br>と<br>り<br>親</td>
-          <td colspan="5" rowspan="2" class="th-label bb-thick wrap-cell" style="font-size:4.1pt;">勤<br>労<br>学<br>生</td>
+          <td colspan="4" rowspan="2" class="th-label bb-thick wrap-cell" style="font-size:4.1pt;">寡<br><br>婦</td>
+          <td colspan="4" rowspan="2" class="th-label bb-thick wrap-cell" style="font-size:4.1pt;">ひ<br>と<br>り<br>親</td>
+          <td colspan="4" rowspan="2" class="th-label bb-thick wrap-cell" style="font-size:4.1pt;">勤<br>労<br>学<br>生</td>
+          <td colspan="3" rowspan="3" class="bb-thick slash-cell"></td>
           <td colspan="29" class="th-label bl-thick bt-thick">中途就・退職</td>
           <td colspan="28" class="th-label bl-thick bt-thick br-thick">受給者生年月日</td>
         </tr>
@@ -1853,18 +1913,18 @@
           <td colspan="4" class="circle-cell bb-thick">${circleIf(emp.chkOtsu)}</td>
           <td colspan="4" class="circle-cell bb-thick">${circleIf(emp.chkHandicapSpec)}</td>
           <td colspan="4" class="circle-cell bb-thick">${circleIf(emp.chkHandicapOther)}</td>
-          <td colspan="5" class="circle-cell bb-thick">${circleIf(emp.chkWidow)}</td>
-          <td colspan="5" class="circle-cell bb-thick">${circleIf(emp.chkSingleParent)}</td>
-          <td colspan="5" class="circle-cell bb-thick">${circleIf(emp.chkStudent)}</td>
+          <td colspan="4" class="circle-cell bb-thick">${circleIf(emp.chkWidow)}</td>
+          <td colspan="4" class="circle-cell bb-thick">${circleIf(emp.chkSingleParent)}</td>
+          <td colspan="4" class="circle-cell bb-thick">${circleIf(emp.chkStudent)}</td>
           <td colspan="6" class="circle-cell bl-thick bb-thick">${circleIf(emp.midStatus === '就職')}</td>
           <td colspan="6" class="circle-cell bb-thick">${circleIf(emp.midStatus === '退職')}</td>
-          <td colspan="6" class="val-center bb-thick">${emp.midYear || ''}</td>
-          <td colspan="5" class="val-center bb-thick">${emp.midMonth || ''}</td>
-          <td colspan="6" class="val-center bb-thick">${emp.midDay || ''}</td>
-          <td colspan="12" class="val-center bl-thick bb-thick" style="font-size:8pt;">${emp.birthEra || ''}</td>
-          <td colspan="6" class="val-center bb-thick" style="font-size:9pt;">${emp.birthYear || ''}</td>
-          <td colspan="5" class="val-center bb-thick" style="font-size:9pt;">${emp.birthMonth || ''}</td>
-          <td colspan="5" class="val-center bb-thick br-thick" style="font-size:9pt;">${emp.birthDay || ''}</td>
+          <td colspan="6" class="val-center bb-thick">${esc(emp.midYear)}</td>
+          <td colspan="5" class="val-center bb-thick">${esc(emp.midMonth)}</td>
+          <td colspan="6" class="val-center bb-thick">${esc(emp.midDay)}</td>
+          <td colspan="12" class="val-center bl-thick bb-thick" style="font-size:8pt;">${esc(emp.birthEra)}</td>
+          <td colspan="6" class="val-center bb-thick" style="font-size:9pt;">${esc(emp.birthYear)}</td>
+          <td colspan="5" class="val-center bb-thick" style="font-size:9pt;">${esc(emp.birthMonth)}</td>
+          <td colspan="5" class="val-center bb-thick br-thick" style="font-size:9pt;">${esc(emp.birthDay)}</td>
         </tr>
 
         ${isLeft ? `
@@ -1877,14 +1937,14 @@
         <tr style="height:5.6mm;">
           ${!isLeft ? '<td colspan="5" rowspan="2" class="v-stack br-thick bb-thick" style="font-size:5.8pt;">支<br>払<br>者</td>' : ''}
           <td colspan="11" class="th-label br-thick wrap-cell" style="font-size:4.3pt;">住所（居所）<br>又は所在地</td>
-          <td colspan="84" class="val-text br-thick" style="font-size:8.8pt; padding-left:1.5mm;">${p.address || ''}</td>
+          <td colspan="84" class="val-text fit-cell br-thick"><div class="fit-box fit-line" style="font-size:8.8pt; left:1.5mm;">${esc(p.address)}</div></td>
         </tr>
         <tr style="height:5.6mm;">
           <td colspan="11" class="th-label br-thick bb-thick" style="font-size:4.5pt;">氏名又は名称</td>
-          <td colspan="52" class="val-text bb-thick" style="font-size:9pt; padding-left:1.5mm; border-right:none;">${p.name || ''}</td>
+          <td colspan="52" class="val-text fit-cell bb-thick" style="border-right:none;"><div class="fit-box fit-line" style="font-size:9pt; left:1.5mm;">${esc(p.name)}</div></td>
           <td colspan="32" class="bb-thick br-thick" style="position:relative; text-align:right; font-size:7.8pt; padding-right:2mm; border-left:none;">
-            <span style="position:absolute; top:0.2mm; left:0.8mm; font-size:4.2pt;">（電話）</span>
-            ${p.phone || ''}
+            <span style="position:absolute; top:0.45mm; left:0.8mm; font-size:4.2pt;">（電話）</span>
+            ${esc(p.phone)}
           </td>
         </tr>
       </table>
@@ -1892,7 +1952,44 @@
     `;
   }
 
+  // 入力中の描画は少し待ってまとめて行う（人数が多いときの入力遅延を防止）
+  let previewTimer = null;
+  function schedulePreview() {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(renderPreview, 200);
+  }
+  function flushPreview() {
+    if (previewTimer !== null) renderPreview();
+  }
+  window.addEventListener('beforeprint', flushPreview);
+
+  // 枠からはみ出す文字を縮小する。最小サイズでも入らない対象者には警告を表示
+  function fitTexts(container) {
+    const MIN_PT = 5;
+    container.querySelectorAll('.a4-sheet').forEach(sheet => {
+      let overflow = false;
+      sheet.querySelectorAll('.fit-box').forEach(box => {
+        if (!box.textContent) return;
+        const isOver = () => box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1;
+        let size = parseFloat(box.style.fontSize);
+        while (isOver() && size > MIN_PT) {
+          size = Math.max(MIN_PT, size - 0.4);
+          box.style.fontSize = size + 'pt';
+        }
+        if (isOver()) overflow = true;
+      });
+      if (overflow) {
+        const warn = document.createElement('div');
+        warn.className = 'overflow-warn no-print';
+        warn.textContent = '⚠ 次の帳票は、文字数が多く枠に入りきらない欄があります（住所・氏名・摘要など）。内容を短くしてください。';
+        sheet.before(warn);
+      }
+    });
+  }
+
   function renderPreview() {
+    clearTimeout(previewTimer);
+    previewTimer = null;
     const container = document.getElementById('printContainer');
     const checkedEmployees = appState.employees.filter(e => e.checked);
 
@@ -1901,11 +1998,11 @@
       return;
     }
 
-    const era = escHTML(appState.report.era || '令和');
-    const year = escHTML(appState.report.year || '');
+    const era = appState.report.era || '令和';
+    const year = appState.report.year || '';
     const yearTitle = year ? (era + year + '年分') : era;
-    const circleNum = appState.report.circleNum !== undefined ? escHTML(appState.report.circleNum) : '';
-    const circleHTML = circleNum !== '' ? `<span class="left-circle-num">${circleNum}</span>` : '';
+    const circleNum = appState.report.circleNum !== undefined ? appState.report.circleNum : '';
+    const circleHTML = circleNum !== '' ? `<span class="left-circle-num">${esc(circleNum)}</span>` : '';
 
     container.innerHTML = checkedEmployees.map(emp => `
       <div class="a4-sheet">
@@ -1924,21 +2021,33 @@
             <div class="right-margin-sub">（受給者交付用）</div>
           </div>
           <div class="right-slip-col">
-            <div class="right-top-title">${yearTitle}　給与所得の源泉徴収票</div>
+            <div class="right-top-title">${esc(yearTitle)}　給与所得の源泉徴収票</div>
             ${generateSingleSlipHTML(emp, false)}
           </div>
         </div>
       </div>
     `).join('');
+    fitTexts(container);
   }
 
   function printChecked() {
+    flushPreview();
     const checkedEmployees = appState.employees.filter(e => e.checked);
     if (checkedEmployees.length === 0) {
       showMessage('印刷する対象者にチェックを入れてください。');
       return;
     }
-    window.print();
+    // プレビュー画面など、印刷が禁止された環境では window.print() が無反応になるため検知して案内する
+    let started = false;
+    const onStart = () => { started = true; };
+    window.addEventListener('beforeprint', onStart);
+    try { window.print(); } catch (e) {}
+    setTimeout(() => {
+      window.removeEventListener('beforeprint', onStart);
+      if (!started) {
+        showMessage('この画面では印刷機能を使えません。このHTMLファイルをパソコンに保存（ダウンロード）し、保存したファイルをダブルクリックして Chrome や Edge で開いてから、もう一度印刷してください。入力済みのデータがある場合は、先に「データ保存(CSV)」で保存してください。');
+      }
+    }, 1000);
   }
 
   // CSV定義（全項目・年度・支払者情報含む）
@@ -1974,11 +2083,9 @@
     { key: 'spouseType', label: '配偶者区分' },
     { key: 'spouseMyNum', label: '配偶者個人番号', type: 'id12' },
     { key: 'depSpec', label: '扶養_特定_人数' },
-    { key: 'depSpecIn', label: '扶養_特定_内書' },
     { key: 'depOld', label: '扶養_老人_人数' },
     { key: 'depOldIn', label: '扶養_老人_内書' },
     { key: 'depOther', label: '扶養_その他_人数' },
-    { key: 'depOtherIn', label: '扶養_その他_内書' },
     { key: 'depUnder16', label: '16歳未満扶養親族の数' },
     { key: 'chkMinor', label: '未成年者', type: 'bool' },
     { key: 'chkForeign', label: '外国人', type: 'bool' },
@@ -1994,6 +2101,14 @@
     { key: 'midYear', label: '中途就退職_年' },
     { key: 'midMonth', label: '中途就退職_月' },
     { key: 'midDay', label: '中途就退職_日' },
+    { key: 'specRelDed', label: '特定親族特別控除の額' },
+    { key: 'basicDed', label: '基礎控除の額' },
+    { key: 'incomeAdjDed', label: '所得金額調整控除額' },
+    { key: 'depSpecSub', label: '扶養_特定_従人' },
+    { key: 'depOldSub', label: '扶養_老人_従人' },
+    { key: 'depOtherSub', label: '扶養_その他_従人' },
+    { key: 'depRel', label: '扶養_特親_人数' },
+    { key: 'depRelSub', label: '扶養_特親_従人' },
     { key: 'reportEra', label: '帳票_元号', isReport: true },
     { key: 'reportYear', label: '帳票_年度', isReport: true },
     { key: 'reportCircleNum', label: '帳票_左上丸数字', isReport: true },
@@ -2002,6 +2117,29 @@
     { key: 'payerAddress', label: '支払者_住所又は所在地', isPayer: true },
     { key: 'payerPhone', label: '支払者_電話番号', isPayer: true, type: 'text' }
   ];
+
+  // 数値欄（カンマ・円・全角を含むCSVも受け付ける）
+  const NUMERIC_KEYS = [
+    'payAmount','afterDeduction','totalDeduction','taxAmount','socialIns','socialInsInner','lifeInsDed','quakeInsDed','housingDed',
+    'spouseDedAmount','spouseIncome','specRelDed','basicDed','incomeAdjDed',
+    'depSpec','depSpecSub','depOld','depOldIn','depOldSub','depOther','depOtherSub','depRel','depRelSub','depUnder16'
+  ];
+  // 旧版のCSVにあり、令和8年分の様式には存在しない列
+  const OBSOLETE_LABELS = ['扶養_特定_内書', '扶養_その他_内書'];
+
+  function localDateString() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+
+  // ExcelのCSV保存はShift_JISになることがあるため、UTF-8として読めない場合はShift_JISで読む
+  function decodeCSV(buffer) {
+    try {
+      return new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+    } catch (e) {
+      return new TextDecoder('shift_jis').decode(buffer);
+    }
+  }
 
   function escapeCSVCell(val, forceString = false) {
     if (val === null || val === undefined) return '';
@@ -2095,7 +2233,7 @@
           const propName = payerKey.charAt(0).toLowerCase() + payerKey.slice(1);
           const rawPayerVal = appState.payer[propName] || '';
           if (col.type === 'id13') {
-            return escapeCSVCell(normalizeIdNumber(rawPayerVal, 13), true);
+            return escapeCSVCell(normalizeIdNumber(rawPayerVal), true);
           }
           if (col.type === 'text') {
             return escapeCSVCell(rawPayerVal, true);
@@ -2106,7 +2244,7 @@
           return emp[col.key] ? '1' : '0';
         }
         if (col.type === 'id12') {
-          return escapeCSVCell(normalizeIdNumber(emp[col.key] || '', 12), true);
+          return escapeCSVCell(normalizeIdNumber(emp[col.key]), true);
         }
         if (col.type === 'text') {
           return escapeCSVCell(emp[col.key] || '', true);
@@ -2118,12 +2256,12 @@
 
     const csvStr = lines.join('\r\n');
     const bomCsv = '\uFEFF' + csvStr;
-    const defaultName = '給与支払報告書_源泉徴収票データ_' + new Date().toISOString().slice(0, 10) + '.csv';
+    const defaultName = '給与支払報告書_源泉徴収票データ_' + localDateString() + '.csv';
 
     const extraHTML = `
       <div class="form-group" style="margin-bottom:10px;">
         <label style="font-size:12px; color:#0f172a;">保存ファイル名（変更して「名前を付けて保存」を押してください）</label>
-        <input type="text" id="csvFileNameInput" value="${defaultName}" style="padding:6px 8px; border:1px solid #94a3b8; border-radius:4px; font-size:13px;">
+        <input type="text" id="csvFileNameInput" value="${esc(defaultName)}" style="padding:6px 8px; border:1px solid #94a3b8; border-radius:4px; font-size:13px;">
       </div>
       <p style="font-size:12px; color:#475569; margin-bottom:6px;">
         ※個人番号・法人番号はExcel等で開いても先頭0落ちや指数表記（E+12）にならない形式（<code>="0123..."</code>）で出力されます。
@@ -2153,8 +2291,8 @@
           const writable = await handle.createWritable();
           await writable.write(blob);
           await writable.close();
+          markSaved();
           saveAsBtn.textContent = '保存完了！';
-          unsaved = false;
           setTimeout(() => { saveAsBtn.textContent = '名前を付けて保存'; }, 2000);
           return;
         } catch (err) {
@@ -2170,9 +2308,9 @@
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
+        markSaved();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         saveAsBtn.textContent = 'ダウンロード実行済';
-        unsaved = false;
         setTimeout(() => { saveAsBtn.textContent = '名前を付けて保存'; }, 2000);
       } catch (e) {}
     };
@@ -2203,7 +2341,7 @@
     const reader = new FileReader();
     reader.onload = function(evt) {
       try {
-        const rows = parseCSVText(evt.target.result);
+        const rows = parseCSVText(decodeCSV(evt.target.result));
         if (rows.length < 2) {
           showMessage('CSVファイルにデータ行が見つかりませんでした。');
           return;
@@ -2215,13 +2353,27 @@
           if (idx !== -1) colIndexMap[col.key] = idx;
         });
 
+        if (colIndexMap.name === undefined && colIndexMap.payAmount === undefined) {
+          showMessage('このシステムのCSVの見出し（「氏名」「支払金額」など）が見つからないため、読み込みを中止しました。現在のデータは変更していません。');
+          return;
+        }
+
         const importedEmployees = [];
+        const warnings = [];
+        OBSOLETE_LABELS.forEach(label => {
+          const idx = headerRow.indexOf(label);
+          if (idx !== -1 && rows.slice(1).some(r => (r[idx] || '').trim() !== '')) {
+            warnings.push('「' + label + '」は令和8年分の様式にない欄のため、読み込んでいません。');
+          }
+        });
         let importedPayer = { ...appState.payer };
         let importedReport = { ...appState.report };
 
         for (let r = 1; r < rows.length; r++) {
           const row = rows[r];
           const emp = createDefaultEmployee(r - 1);
+          const nameIdx = colIndexMap.name;
+          const who = (r + 1) + '行目 ' + (nameIdx !== undefined ? (row[nameIdx] || '') : '') + '：';
 
           CSV_COLUMNS.forEach(col => {
             const idx = colIndexMap[col.key];
@@ -2239,7 +2391,11 @@
                 const payerKey = col.key.replace('payer', '');
                 const propName = payerKey.charAt(0).toLowerCase() + payerKey.slice(1);
                 if (col.type === 'id13') {
-                  importedPayer[propName] = normalizeIdNumber(rawVal, 13);
+                  importedPayer[propName] = normalizeIdNumber(rawVal);
+                  if (r === 1) {
+                    const msg = isExponentNumber(rawVal) ? '指数表記のため元の番号に戻せません。入力し直してください。' : checkIdNumber(rawVal, true);
+                    if (msg) warnings.push(col.label + '：' + msg);
+                  }
                 } else {
                   importedPayer[propName] = rawVal.trim();
                 }
@@ -2248,7 +2404,23 @@
               const v = rawVal.trim();
               emp[col.key] = (v === '1' || v === '○' || v.toLowerCase() === 'true' || v === '有');
             } else if (col.type === 'id12') {
-              emp[col.key] = normalizeIdNumber(rawVal, 12);
+              if (isExponentNumber(rawVal)) {
+                warnings.push(who + col.label + 'が指数表記（' + rawVal.trim() + '）のため空欄にしました。入力し直してください。');
+                return;
+              }
+              let id = normalizeIdNumber(rawVal);
+              // Excelで先頭の0が落ちた場合だけ補う（誤りは検査用数字で検出）
+              if (id.length >= 9 && id.length < 12) id = id.padStart(12, '0');
+              emp[col.key] = id;
+              const msg = checkIdNumber(id, false);
+              if (msg) warnings.push(who + col.label + '　' + msg);
+            } else if (NUMERIC_KEYS.includes(col.key)) {
+              const num = toHalfWidth(rawVal).replace(/[,\s円¥]/g, '');
+              if (num !== '' && !/^-?\d+(\.\d+)?$/.test(num)) {
+                warnings.push(who + col.label + '「' + rawVal + '」は数値でないため空欄にしました。');
+                return;
+              }
+              emp[col.key] = num;
             } else {
               emp[col.key] = rawVal;
             }
@@ -2267,7 +2439,11 @@
           renderSidebar();
           loadEmployeeToForm(0);
           renderPreview();
-          showMessage(importedEmployees.length + '件のCSVデータを読み込みました。');
+          markSaved();
+          const warnHTML = warnings.length === 0 ? '' :
+            '<div class="field-warn" style="max-height:200px; overflow-y:auto; margin-bottom:12px; font-size:12px;"><b>ご確認ください（' + warnings.length + '件）</b><br>' +
+            warnings.map(esc).join('<br>') + '</div>';
+          showMessage(importedEmployees.length + '件のCSVデータを読み込みました。', false, null, warnHTML);
         } else {
           showMessage('有効なデータが読み込めませんでした。');
         }
@@ -2277,14 +2453,13 @@
         e.target.value = '';
       }
     };
-    reader.readAsText(file, 'UTF-8');
+    reader.readAsArrayBuffer(file);
   }
 
   function buildStandaloneHTML() {
-    const safeJson = JSON.stringify(appState).replace(/</g, '\\u003c');
     const embeddedEl = document.getElementById('embeddedStateData');
     if (embeddedEl) {
-      embeddedEl.textContent = safeJson;
+      embeddedEl.textContent = stateToJson();
     }
 
     const clonedDoc = document.documentElement.cloneNode(true);
@@ -2321,7 +2496,7 @@
     const extraHTML = `
       <div class="form-group" style="margin-bottom:10px;">
         <label style="font-size:12px; color:#0f172a;">保存ファイル名（変更して「名前を付けて保存」を押してください）</label>
-        <input type="text" id="htmlFileNameInput" value="${escHTML(defaultName)}" style="padding:6px 8px; border:1px solid #94a3b8; border-radius:4px; font-size:13px;">
+        <input type="text" id="htmlFileNameInput" value="${esc(defaultName)}" style="padding:6px 8px; border:1px solid #94a3b8; border-radius:4px; font-size:13px;">
       </div>
       <p style="font-size:12px; color:#475569; margin-bottom:6px;">
         ※現在入力・読込中のデータがこのHTMLファイル内部に埋め込まれます。元の白紙HTMLファイルには影響しません。
@@ -2353,8 +2528,8 @@
           const writable = await handle.createWritable();
           await writable.write(blob);
           await writable.close();
+          markSaved();
           saveAsBtn.textContent = '保存完了！';
-          unsaved = false;
           setTimeout(() => { saveAsBtn.textContent = '名前を付けて保存'; }, 2000);
           return;
         } catch (err) {
@@ -2370,9 +2545,9 @@
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
+        markSaved();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         saveAsBtn.textContent = 'ダウンロード実行済';
-        unsaved = false;
         setTimeout(() => { saveAsBtn.textContent = '名前を付けて保存'; }, 2000);
       } catch (e) {}
     };
